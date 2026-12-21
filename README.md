@@ -27,11 +27,17 @@ Para testar a recuperação no Linux, execute `python3 -m unittest test_progress
 
 ## Direção progressiva opcional
 
-Este módulo de XInput atua apenas no eixo horizontal do analógico esquerdo do jogador 1. Ele transforma uma inclinação de 25%, 50%, 75% e 100% em aproximadamente 14,5%, 37,5%, 69,1% e 100%, respectivamente, antes de o jogo aplicar a própria física. A curva é simétrica e não usa um atraso temporal. Os gatilhos, os demais eixos e os botões passam sem alteração.
+Este módulo de XInput atua apenas no eixo horizontal do analógico esquerdo do jogador 1. Ele transforma uma inclinação de 25%, 50%, 75% e 100% em aproximadamente 12,3%, 35%, 68% e 100%, respectivamente, antes de o jogo aplicar a própria física. A curva é simétrica e não usa um atraso temporal. Os gatilhos, os demais eixos e os botões passam sem alteração.
 
 Feche o jogo, atualize `jogar.sh` e copie `steering.cpp`, `steering.def` e `install-steering.sh` para a pasta da instalação. Com MinGW de 32 bits, execute `bash install-steering.sh`. Para compilar em outro computador, use `i686-w64-mingw32-g++ -std=c++17 -O2 -Wall -static -s -shared steering.cpp steering.def -o steering.dll` e instale com `bash install-steering.sh ./steering.dll` no Ally. O módulo usa o XInput 1.4 do Proton.
 
 Para voltar ao controle original, feche o jogo e execute `bash install-steering.sh --remove`. Para testar a curva, compile `steering.cpp` com `-DSTEERING_TEST` como executável de 32 bits e rode o teste no Windows ou Wine.
+
+## Desbloqueio local opcional
+
+Com o jogo fechado, fa�a uma c�pia de `Saved Games`, atualize `jogar.sh` e reinstale o m�dulo de dire��o conforme descrito acima. Para habilitar os 34 carros e os 24 trajetos desta edi��o no perfil local, crie um arquivo vazio com `touch game/revo-roster.on`. O lan�ador verifica a vers�o europeia do execut�vel antes de ativar a op��o. � preciso que o controle do jogador 1 esteja conectado.
+
+O m�dulo habilita a sele��o dos itens presentes no perfil. N�o conclui eventos, n�o altera pontua��es e n�o remove as regras de categoria de cada campeonato. O salvamento autom�tico permanece ativo e pode gravar os desbloqueios. Apagar `game/revo-roster.on` interrompe a aplica��o nas pr�ximas sess�es. Para voltar exatamente ao progresso anterior, � necess�ria a c�pia anterior do perfil.
 
 ## Linha de corrida opcional
 
@@ -39,7 +45,7 @@ A assistência usa setas espaçadas em 3D. Verde sugere acelerar, amarelo indica
 
 Com o jogo fechado, prepare o prefixo normalmente. Para compilar a extensão, execute `bash install-guide.sh` com o compilador MinGW de 32 bits `i686-w64-mingw32-g++` disponível. Também é possível compilar em um PC com `i686-w64-mingw32-g++ -std=c++17 -O3 -Wall -static -shared -s guide.cpp bridge.def -o revo.dll` e usar `bash install-guide.sh ./revo.dll` no Ally. Use somente sua própria compilação.
 
-O instalador executa `routes.py` com Python 3 e lê os 24 trajetos da sua instalação. O arquivo local `game/revo-line.bin` contém dados derivados dessas pistas. Não o distribua. A extensão usa o DXVK do próprio prefixo. O instalador recusa substituir bibliotecas desconhecidas. Não use outro carregador de D3D9 na mesma pasta.
+Para atualizar uma instala��o anterior � v0.1.4, troque `guide.cpp` e `routes.py` juntos e reinstale a extens�o. O formato SRL2 substitui o SRL1. O instalador executa `routes.py` com Python 3 e lê os 24 trajetos da sua instalação. O arquivo local `game/revo-line.bin` contém dados derivados dessas pistas. Não o distribua. A extensão usa o DXVK do próprio prefixo. O instalador recusa substituir bibliotecas desconhecidas. Não use outro carregador de D3D9 na mesma pasta.
 
 Para desativar o desenho, crie um arquivo vazio chamado `game/revo-line.off` e abra o jogo novamente. Remova esse arquivo para reativar. O arquivo `track_watch.py` observa apenas a abertura dos arquivos de pista deste jogo. Se o sistema não oferecer essa informação, a extensão estima a pista pela posição da câmera. As versões invertidas podem compartilhar o mesmo trajeto.
 

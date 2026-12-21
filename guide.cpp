@@ -20,7 +20,7 @@ struct Vec {
 };
 struct Row{Vec v;float t; float at(Vec p)const{return v.dot(p)+t;}};
 struct Cam{Row x,y,z,w; Vec eye()const{return x.v*(-x.t/x.v.sq())+y.v*(-y.t/y.v.sq())+w.v*(-w.t/w.v.sq());}};
-struct P{Vec p;float f,r;};
+struct P{Vec p;float f,r,bank;};
 struct Route{
  char name[16];int n;P path[4096];
  const P& at(int i)const{return path[(i+n)%n];}
@@ -36,7 +36,7 @@ static void logmsg(const char* fmt,...){
 }
 static bool load(){
  auto f=fopen("revo-line.bin","rb");if(!f)return false;
- char sig[4];bool ok=fread(sig,1,4,f)==4&&!memcmp(sig,"SRL1",4);
+ char sig[4];bool ok=fread(sig,1,4,f)==4&&!memcmp(sig,"SRL2",4);
  for(auto& r:routes){
   if(!ok||fread(r.name,1,16,f)!=16||fread(&r.n,4,1,f)!=1||r.n<500||r.n>=4096||fread(r.path,sizeof(P),r.n,f)!=(unsigned)r.n){ok=false;break;}
   r.name[15]=0;
@@ -69,9 +69,7 @@ static HRESULT WINAPI setc(D*d,UINT reg,const float*p,UINT count){
 struct Vertex{float x,y,z,rhw;DWORD color;};
 static Vertex vertices[960];
 static int used;
-static constexpr float bias=.004f;
-static float height=0.f;
-static bool calibrated=false;
+static constexpr float bias=.00075f;
 static constexpr int zmode=D3DCMP_LESSEQUAL;
 // Keep the full-resolution world depth across the post-processing passes.
 static IDirect3DSurface9* sceneDepth;
@@ -94,7 +92,7 @@ static void paint(D*d){
  d->SetTextureStageState(1,D3DTSS_ALPHAOP,D3DTOP_DISABLE);
  d->SetFVF(D3DFVF_XYZRHW|D3DFVF_DIFFUSE);
  auto hr=d->DrawPrimitiveUP(D3DPT_TRIANGLELIST,used/3,vertices,sizeof(Vertex));
- if(qa&&frame%120==0)logmsg("draw %x height=%.2f bias=%.6f zmode=%d\n",(unsigned)hr,height,bias,zmode);
+ if(qa&&frame%120==0)logmsg("draw %x bias=%.6f zmode=%d\n",(unsigned)hr,bias,zmode);
  state->Apply();state->Release();
 }
 static Route *active,*selected;
@@ -129,7 +127,7 @@ static void render(D*d){
   if(map){
    char name[16]={};
    if(fscanf(map,"%15s",name)==1)for(auto& r:routes)if(!strcmp(name,r.name)&&selected!=&r){
-     selected=&r;active=nullptr;calibrated=false;logmsg("track %s\n",name);
+     selected=&r;active=nullptr;logmsg("track %s\n",name);
    }
    fclose(map);
   }
@@ -153,47 +151,16 @@ static void render(D*d){
  }
  // The results and replay cameras zoom independently of the driver's view.
  if(fabsf(m.y.v.sq()-3.f)>.06f || fabsf(m.z.at(m.eye())+.2f)>.05f)return;
- // The route's vertical origin differs between environments. Acquire the
- // chase height on a straight, then keep that offset through jumps and bends.
- Vec world=m.eye();
- if(!selected){
-  float best=100;
-  for(auto& r:routes)for(int k=0;k<r.n;k++){
-   auto q=world-r.path[k].p;
-   float score=q.x*q.x+q.z*q.z+q.y*q.y*.04f+30*(1-fabsf(m.w.v.dot(r.dir(k))));
-   if(score<best){best=score;selected=&r;}
-  }
-  if(!selected)return;
- }
- if(!calibrated || frame%15==0){
-  int best=-1;float distance=225;
-  for(int j=0;j<selected->n;j++){
-   Vec delta=world-selected->path[j].p;
-   float cost=delta.x*delta.x+delta.z*delta.z;
-   if(cost<distance){best=j;distance=cost;}
-  }
-  if(best<0)return;
-  Vec f=selected->dir(best);
-  if(!calibrated&& (fabsf(m.w.v.dot(f))<.75f||fabsf(m.w.v.y)>.46f))return;
-  Vec delta=world-selected->path[best].p;
-  float along=(delta.x*f.x+delta.z*f.z)/std::max(.1f,f.x*f.x+f.z*f.z);
-  float offset=delta.y-along*f.y-2.25f;
-  if(!calibrated|| (fabsf(height-offset)>1.4f&&distance<60&&fabsf(m.w.v.dot(f))>.9f&&fabsf(f.y)<.06f&&m.w.v.y<-.04f&&m.w.v.y>-.23f)){
-    height=offset;calibrated=true;
-  }else if(distance<48&&fabsf(f.y)<.08f&&fabsf(height-offset)<.75f){
-    height+=.08f*(offset-height);
-  }
- }
- m.x.t+=m.x.v.y*height;m.y.t+=m.y.v.y*height;
- m.z.t+=m.z.v.y*height;m.w.t+=m.w.v.y*height;
- auto eye=m.eye();
+ // SRL2 positions are sampled on the road mesh in world coordinates.
+ // Never infer the road elevation from the chase camera or the car's suspension.
+ Vec eye=m.eye();
  ULONGLONG now=GetTickCount64();
  float dt=float(now-last)*.001f;
  // The paused game still submits the 3D world behind the UI.
  static Vec previousEye;
  static unsigned still;
- still=(world-previousEye).sq()<.000001f ? still+1 : 0;
- previousEye=world;
+ still=(eye-previousEye).sq()<.000001f ? still+1 : 0;
+ previousEye=eye;
  if(still>=5)return;
  auto dist=eye-prev;
  bool cut=dt>.35f||dist.sq()>100;
@@ -211,7 +178,7 @@ static void render(D*d){
  if(active)for(int i=-15;i<=15;i++)test(*active,(cursor+i+active->n)%active->n);
  if(!active||score>225){
   if(selected)for(int i=0;i<selected->n;i++)test(*selected,i);
-  if(!selected||!hit)for(auto& r:routes)for(int i=0;i<r.n;i++)test(r,i);
+  if(!selected)for(auto& r:routes)for(int i=0;i<r.n;i++)test(r,i);
  }
  if(!hit){active=nullptr;return;}
  if(active!=hit){
@@ -220,7 +187,7 @@ static void render(D*d){
  }
  cursor=index;++trackAge;
  const auto& r=*hit;
- if(trackAge<3||fabsf(gaze.y)>.58f||fabsf(eye.y-r.at(index).p.y)>7)return;
+ if(trackAge<3||fabsf(gaze.y)>.58f||fabsf(eye.y-r.at(index).p.y)>10)return;
  if(sign*gaze.dot(hit->dir(index))<-.65f&&sign*dist.dot(hit->dir(index))<-.1f)++against;
  else against=0;
  if(against>18){sign=-sign;against=0;std::fill_n(blend,4096,-1.f);}
@@ -228,7 +195,7 @@ static void render(D*d){
  auto project=[&](Vec p,DWORD color){
   float w=m.w.at(p);
   float x=m.x.at(p)/w,y=m.y.at(p)/w;
-  float z=m.z.at(p)/w-bias*std::min(1.f,38.f/w);
+  float z=m.z.at(p)/w-bias*std::min(1.f,24.f/w);
   return Vertex{vp.X+(1+x)*vp.Width*.5f,vp.Y+(1-y)*vp.Height*.5f,z,1/w,color};
  };
  int markers=(r.n+1)/2;
@@ -248,7 +215,8 @@ static void render(D*d){
   int red=std::min(255,int(40+state*450)),green=std::min(245,int(45+(1-state)*445));
   DWORD color=(DWORD(a*255)<<24)|(red<<16)|(green<<8)|36;
   Vec f=r.dir(j)*float(sign),side=Vec{-f.z,0,f.x}.unit();
-  Vec center=pt.p+Vec{0,.11f,0};
+  side.y=pt.bank*sign;
+  Vec center=pt.p+Vec{0,.075f,0};
   auto point=[&](float lateral,float along){return project(center+side*lateral+f*along,color);};
   if(used+12>960)break;
   for(float lr:{-1.f,1.f}){
