@@ -18,12 +18,12 @@ cd "$root/game"
 if [[ -f "$root/logs/guide.sha256" && -s RevoDX.dll && -s d3d9.dll ]]; then
     export WINEDLLOVERRIDES="d3d9=n,b;${WINEDLLOVERRIDES:-}"
 fi
-unset REVO_LOCAL_ROSTER
+unset REVO_MATCHED_BUILD
 if [[ -f "$root/logs/steering.sha256" && -s xinput1_3.dll ]]; then
-    if [[ -f revo-roster.on ]] && printf '%s  %s\n' \
+    if printf '%s  %s\n' \
         5399621564f2fa08c035108ed24f552db5509e9969164a20ed5bc76a5c8f2761 \
         "SEGA Rally_SSE1.exe" | sha256sum -c --status -; then
-        export REVO_LOCAL_ROSTER=1
+        export REVO_MATCHED_BUILD=1
     fi
     export WINEDLLOVERRIDES="xinput1_3=n,b;${WINEDLLOVERRIDES:-}"
 fi

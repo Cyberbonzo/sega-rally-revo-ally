@@ -25,9 +25,20 @@ O lançador verifica as duas pastas a cada dois segundos e na saída normal. O a
 
 Para testar a recuperação no Linux, execute `python3 -m unittest test_progress` na pasta dos scripts. Os testes usam dados fictícios em uma pasta temporária.
 
-## Direção progressiva opcional
+## Direção adaptativa opcional
 
-Este módulo de XInput atua apenas no eixo horizontal do analógico esquerdo do jogador 1. Ele transforma uma inclinação de 25%, 50%, 75% e 100% em aproximadamente 12,3%, 35%, 68% e 100%, respectivamente, antes de o jogo aplicar a própria física. A curva é simétrica e não usa um atraso temporal. Os gatilhos, os demais eixos e os botões passam sem alteração.
+Na v0.1.5 o módulo XInput usa a velocidade do veículo do jogador 1 em km/h, independentemente das unidades escolhidas no painel. Só altera o eixo horizontal do analógico esquerdo. Os gatilhos, os outros eixos, a vibração e os botões continuam com o jogo.
+
+A primeira metade do curso usa o ganho indicado na tabela, aplicado à curva progressiva da v0.1.4. A partir da metade, a assistência diminui gradualmente para preservar o esterço máximo nas curvas fechadas. A transição entre velocidades é linear e não há filtro temporal na posição do analógico.
+
+| Velocidade | Ganho nas pequenas correções | Saída a meio curso | Saída nos batentes |
+| --- | --- | --- | --- |
+| Até 60 km/h | 100% | 35% | 100% |
+| 100 km/h | 85% | 29,75% | 100% |
+| 150 km/h | 70% | 24,5% | 100% |
+| A partir de 200 km/h | 60% | 21% | 100% |
+
+A leitura vem do mesmo vetor de velocidade usado pelo velocímetro da edição europeia. Se a versão do jogo for diferente ou o veículo ainda estiver carregando, o módulo usa a curva progressiva anterior. Atualize o lançador e o módulo juntos. A opção de desbloqueio é independente da direção.
 
 Feche o jogo, atualize `jogar.sh` e copie `steering.cpp`, `steering.def` e `install-steering.sh` para a pasta da instalação. Com MinGW de 32 bits, execute `bash install-steering.sh`. Para compilar em outro computador, use `i686-w64-mingw32-g++ -std=c++17 -O2 -Wall -static -s -shared steering.cpp steering.def -o steering.dll` e instale com `bash install-steering.sh ./steering.dll` no Ally. O módulo usa o XInput 1.4 do Proton.
 
@@ -35,9 +46,9 @@ Para voltar ao controle original, feche o jogo e execute `bash install-steering.
 
 ## Desbloqueio local opcional
 
-Com o jogo fechado, fa�a uma c�pia de `Saved Games`, atualize `jogar.sh` e reinstale o m�dulo de dire��o conforme descrito acima. Para habilitar os 34 carros e os 24 trajetos desta edi��o no perfil local, crie um arquivo vazio com `touch game/revo-roster.on`. O lan�ador verifica a vers�o europeia do execut�vel antes de ativar a op��o. � preciso que o controle do jogador 1 esteja conectado.
+Com o jogo fechado, faça uma cópia de `Saved Games`, atualize `jogar.sh` e reinstale o módulo de direção conforme descrito acima. Para habilitar os 34 carros e os 24 trajetos desta edição no perfil local, crie um arquivo vazio com `touch game/revo-roster.on`. O lançador verifica a versão europeia do executável antes de ativar a opção. É preciso que o controle do jogador 1 esteja conectado.
 
-O m�dulo habilita a sele��o dos itens presentes no perfil. N�o conclui eventos, n�o altera pontua��es e n�o remove as regras de categoria de cada campeonato. O salvamento autom�tico permanece ativo e pode gravar os desbloqueios. Apagar `game/revo-roster.on` interrompe a aplica��o nas pr�ximas sess�es. Para voltar exatamente ao progresso anterior, � necess�ria a c�pia anterior do perfil.
+O módulo habilita a seleção dos itens presentes no perfil. Não conclui eventos, não altera pontuações e não remove as regras de categoria de cada campeonato. O salvamento automático permanece ativo e pode gravar os desbloqueios. Apagar `game/revo-roster.on` interrompe a aplicação nas próximas sessões. Para voltar exatamente ao progresso anterior, é necessária a cópia anterior do perfil.
 
 ## Linha de corrida opcional
 
@@ -45,11 +56,11 @@ A assistência usa setas espaçadas em 3D. Verde sugere acelerar, amarelo indica
 
 Com o jogo fechado, prepare o prefixo normalmente. Para compilar a extensão, execute `bash install-guide.sh` com o compilador MinGW de 32 bits `i686-w64-mingw32-g++` disponível. Também é possível compilar em um PC com `i686-w64-mingw32-g++ -std=c++17 -O3 -Wall -static -shared -s guide.cpp bridge.def -o revo.dll` e usar `bash install-guide.sh ./revo.dll` no Ally. Use somente sua própria compilação.
 
-Para atualizar uma instala��o anterior � v0.1.4, troque `guide.cpp` e `routes.py` juntos e reinstale a extens�o. O formato SRL2 substitui o SRL1. O instalador executa `routes.py` com Python 3 e lê os 24 trajetos da sua instalação. O arquivo local `game/revo-line.bin` contém dados derivados dessas pistas. Não o distribua. A extensão usa o DXVK do próprio prefixo. O instalador recusa substituir bibliotecas desconhecidas. Não use outro carregador de D3D9 na mesma pasta.
+Para atualizar uma instalação anterior à v0.1.4, troque `guide.cpp` e `routes.py` juntos e reinstale a extensão. O formato SRL2 substitui o SRL1. O instalador executa `routes.py` com Python 3 e lê os 24 trajetos da sua instalação. O arquivo local `game/revo-line.bin` contém dados derivados dessas pistas. Não o distribua. A extensão usa o DXVK do próprio prefixo. O instalador recusa substituir bibliotecas desconhecidas. Não use outro carregador de D3D9 na mesma pasta.
 
 Para desativar o desenho, crie um arquivo vazio chamado `game/revo-line.off` e abra o jogo novamente. Remova esse arquivo para reativar. O arquivo `track_watch.py` observa apenas a abertura dos arquivos de pista deste jogo. Se o sistema não oferecer essa informação, a extensão estima a pista pela posição da câmera. As versões invertidas podem compartilhar o mesmo trajeto.
 
-A assistência foi ajustada para a câmera externa padrão em tela cheia. A altura é calibrada quando o trajeto aparece. Câmeras com zoom e cenas paradas podem ocultar as setas. Em pista, os dados de profundidade mantêm as setas atrás dos carros. As câmeras de replay, a tela dividida e outras edições do jogo não foram validadas.
+A assistência foi ajustada para a câmera externa padrão em tela cheia. As setas usam a altura e a inclinação lateral da malha da estrada. A linha acompanha o piso base e não reproduz as marcas de pneus que se formam durante a corrida. Câmeras com zoom e cenas paradas podem ocultar as setas. Em pista, os dados de profundidade mantêm as setas atrás dos carros. As câmeras de replay, a tela dividida e outras edições do jogo não foram validadas.
 
 ## Dificuldade dos adversários
 
