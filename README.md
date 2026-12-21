@@ -27,16 +27,16 @@ Para testar a recuperação no Linux, execute `python3 -m unittest test_progress
 
 ## Direção adaptativa opcional
 
-Na v0.1.5 o módulo XInput usa a velocidade do veículo do jogador 1 em km/h, independentemente das unidades escolhidas no painel. Só altera o eixo horizontal do analógico esquerdo. Os gatilhos, os outros eixos, a vibração e os botões continuam com o jogo.
+Na v0.1.6 o módulo XInput usa a velocidade do veículo do jogador 1 em km/h, independentemente das unidades escolhidas no painel. Só altera o eixo horizontal do analógico esquerdo. Os gatilhos, os outros eixos, a vibração e os botões continuam com o jogo.
 
-A primeira metade do curso usa o ganho indicado na tabela, aplicado à curva progressiva da v0.1.4. A partir da metade, a assistência diminui gradualmente para preservar o esterço máximo nas curvas fechadas. A transição entre velocidades é linear e não há filtro temporal na posição do analógico.
+A primeira metade do curso usa o ganho indicado na tabela, aplicado à curva progressiva da v0.1.4. A partir da metade, o ganho volta gradualmente ao da v0.1.5. A resposta é idêntica à versão anterior até 100 km/h ou nos últimos 15% do curso, inclusive em curvas fechadas. A transição entre velocidades é linear e não há filtro temporal na posição do analógico.
 
 | Velocidade | Ganho nas pequenas correções | Saída a meio curso | Saída nos batentes |
 | --- | --- | --- | --- |
 | Até 60 km/h | 100% | 35% | 100% |
 | 100 km/h | 85% | 29,75% | 100% |
-| 150 km/h | 70% | 24,5% | 100% |
-| A partir de 200 km/h | 60% | 21% | 100% |
+| 150 km/h | 65% | 22,75% | 100% |
+| A partir de 200 km/h | 55% | 19,25% | 100% |
 
 A leitura vem do mesmo vetor de velocidade usado pelo velocímetro da edição europeia. Se a versão do jogo for diferente ou o veículo ainda estiver carregando, o módulo usa a curva progressiva anterior. Atualize o lançador e o módulo juntos. A opção de desbloqueio é independente da direção.
 
@@ -46,9 +46,13 @@ Para voltar ao controle original, feche o jogo e execute `bash install-steering.
 
 ## Desbloqueio local opcional
 
-Com o jogo fechado, faça uma cópia de `Saved Games`, atualize `jogar.sh` e reinstale o módulo de direção conforme descrito acima. Para habilitar os 34 carros e os 24 trajetos desta edição no perfil local, crie um arquivo vazio com `touch game/revo-roster.on`. O lançador verifica a versão europeia do executável antes de ativar a opção. É preciso que o controle do jogador 1 esteja conectado.
+No Ally, a lista de corrida rápida foi conferida nas seis regiões, com 24 trajetos selecionáveis, incluindo Lakeside. Também foram conferidos os 12 grupos de provas nas três categorias, a entrada na final de Masters e a disponibilidade das 70 pinturas. A verificação foi de acesso aos menus, sem completar cada prova.
 
-O módulo habilita a seleção dos itens presentes no perfil. Não conclui eventos, não altera pontuações e não remove as regras de categoria de cada campeonato. O salvamento automático permanece ativo e pode gravar os desbloqueios. Apagar `game/revo-roster.on` interrompe a aplicação nas próximas sessões. Para voltar exatamente ao progresso anterior, é necessária a cópia anterior do perfil.
+Com o jogo fechado, faça uma cópia de `Saved Games`, atualize `jogar.sh` e reinstale o módulo de direção conforme descrito acima. Para habilitar os 34 carros, as 70 pinturas e os 24 trajetos desta edição no perfil local, crie um arquivo vazio com `touch game/revo-roster.on`. O lançador verifica a versão europeia do executável antes de ativar a opção. É preciso que o controle do jogador 1 esteja conectado.
+
+A partir da v0.1.6, o jogo consulta a presença dos carros e das pistas ao montar os menus, antes da próxima leitura do controle. A inicialização habilita as pinturas sem acrescentar quilometragem e libera as categorias e os grupos de provas do campeonato sem exigir a pontuação mínima. Essas alterações valem em memória para a edição verificada. O executável no disco fica intacto.
+
+As provas continuam por disputar. A seleção de carros respeita a categoria da prova e os resultados continuam valendo a pontuação real. O salvamento automático permanece ativo e pode gravar os desbloqueios. Apagar `game/revo-roster.on` interrompe a aplicação nas próximas sessões. Para voltar exatamente ao progresso anterior, é necessária a cópia anterior do perfil.
 
 ## Linha de corrida opcional
 

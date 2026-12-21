@@ -8,6 +8,13 @@
 static float gain(float kmh) {
     if (!(kmh > 60.f)) return 1.f;
     if (kmh < 100.f) return 1.f - (kmh-60.f)*(.15f/40.f);
+    if (kmh < 150.f) return .85f - (kmh-100.f)*(.20f/50.f);
+    if (kmh < 200.f) return .65f - (kmh-150.f)*(.10f/50.f);
+    return .55f;
+}
+
+static float previousGain(float kmh) {
+    if (!(kmh > 100.f)) return gain(kmh);
     if (kmh < 150.f) return .85f - (kmh-100.f)*(.15f/50.f);
     if (kmh < 200.f) return .70f - (kmh-150.f)*(.10f/50.f);
     return .60f;
@@ -21,7 +28,14 @@ static SHORT steering(SHORT raw, float kmh) {
     const float travel = raw == -32768 ? 1.f : std::fabs(float(raw))/32767.f;
     const float u = travel > .5f ? (2.f*travel-1.f) : 0.f;
     const float restore = u*u*(3.f-2.f*u);
-    return static_cast<SHORT>(std::lround(progressive * (1.f-(1.f-gain(kmh))*(1.f-restore))));
+    // Keep v0.1.5 exactly for tight turns, including the last 15% of travel.
+    float sensitivity = gain(kmh);
+    if (travel >= .85f) sensitivity = previousGain(kmh);
+    else if (travel > .5f) {
+        const float q = (travel-.5f)/.35f;
+        sensitivity += (previousGain(kmh)-sensitivity)*q*q*(3.f-2.f*q);
+    }
+    return static_cast<SHORT>(std::lround(progressive * (1.f-(1.f-sensitivity)*(1.f-restore))));
 }
 
 static void adjust(DWORD index, XINPUT_STATE& state, float kmh) {
@@ -95,8 +109,48 @@ static float speedKmh() {
     return kmh;
 }
 
+// Car and route cards cache locks before the next controller poll.
+// For installed slots use the presence bit at both availability checks.
+// Enable factory liveries at profile initialization without adding mileage.
+static bool catalogAtLoad() {
+    if (!verifiedGame() || GetFileAttributesA("revo-roster.on")==INVALID_FILE_ATTRIBUTES)
+        return false;
+    auto base=reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    struct Edit { DWORD offset; BYTE before,after; };
+    const Edit edits[]={
+        {0x18f668,1,2}, // car selection
+        {0x211219,1,2}, // include the Lakeside region
+        {0x2110c5,1,2}, // available routes
+        {0x22b7fa,1,2}, // region has at least one selectable route
+        {0x241e34,1,2}, // course card
+        {0x18f42b,0x1b,0x33}, // initialize available to one regardless of distance
+        // Fall through to the game's regular access grants, preserving real scores.
+        {0x220ba4,0x4f,0}, // event groups within a championship
+        {0x222c9b,0x4e,0}  // championship classes
+    };
+    for (const auto& e:edits)
+        if (base[e.offset]!=e.before) return false;
+    constexpr int total=sizeof(edits)/sizeof(edits[0]);
+    DWORD old[total],unused;
+    int count=0;
+    for (const auto& e:edits) {
+        if (!VirtualProtect(base+e.offset,1,PAGE_EXECUTE_READWRITE,&old[count])) break;
+        ++count;
+    }
+    const bool ready=count==total;
+    if (ready) for (const auto& e:edits) base[e.offset]=e.after;
+    // The car and livery edits share a page. Restore protections in reverse.
+    while (count>0) {
+        --count;
+        BYTE* address=base+edits[count].offset;
+        VirtualProtect(address,1,old[count],&unused);
+        if (ready) FlushInstructionCache(GetCurrentProcess(),address,1);
+    }
+    return ready;
+}
+
 static void refreshRoster() {
-    static const bool enabled=verifiedGame() && GetFileAttributesA("revo-roster.on")!=INVALID_FILE_ATTRIBUTES;
+    static const bool enabled=catalogAtLoad();
     if (!enabled) return;
     static thread_local ULONGLONG next=0;
     ULONGLONG now=GetTickCount64();
@@ -121,7 +175,7 @@ int main() {
     for(int i=0;i<66;i++) assert(flags[i]==(i>=34 && i<42 ? 0u : 3u));
     assert(flags[66]==77);
     static constexpr float speeds[]={0,60,80,100,125,150,175,200,240};
-    static constexpr float gains[]={1,1,.925f,.85f,.775f,.70f,.65f,.60f,.60f};
+    static constexpr float gains[]={1,1,.925f,.85f,.75f,.65f,.60f,.55f,.55f};
     int prev[65536]={};
     for (int k=0;k<9;k++) {
         const float kmh=speeds[k];
@@ -142,6 +196,11 @@ int main() {
             float old=i*(.4f+.6f*(t*t*(3.f-2.f*t)));
             if (kmh<=60) assert(value==std::lround(old));
             if (t<=.5f) assert(std::fabs(value-old*gains[k])<.501f);
+            float travel=i==-32768?1.f:std::fabs(float(i))/32767.f;
+            float u=travel>.5f?(2.f*travel-1.f):0.f;
+            int prior=int(std::lround(old*(1.f-(1.f-previousGain(kmh))*(1.f-u*u*(3.f-2.f*u)))));
+            assert(std::abs(value)<=std::abs(prior));
+            if (kmh<=100 || travel>=.85f) assert(value==prior);
             last=value;
             state.Gamepad.sThumbLX=SHORT(i);
             assert(!std::memcmp(&original,&state,sizeof state));
