@@ -12,3 +12,6 @@
 !bridge.def
 !install-guide.sh
 !track_watch.py
+!steering.cpp
+!steering.def
+!install-steering.sh

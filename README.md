@@ -25,6 +25,14 @@ O lançador verifica as duas pastas a cada dois segundos e na saída normal. O a
 
 Para testar a recuperação no Linux, execute `python3 -m unittest test_progress` na pasta dos scripts. Os testes usam dados fictícios em uma pasta temporária.
 
+## Direção progressiva opcional
+
+Este módulo de XInput atua apenas no eixo horizontal do analógico esquerdo do jogador 1. Ele transforma uma inclinação de 25%, 50%, 75% e 100% em aproximadamente 14,5%, 37,5%, 69,1% e 100%, respectivamente, antes de o jogo aplicar a própria física. A curva é simétrica e não usa um atraso temporal. Os gatilhos, os demais eixos e os botões passam sem alteração.
+
+Feche o jogo, atualize `jogar.sh` e copie `steering.cpp`, `steering.def` e `install-steering.sh` para a pasta da instalação. Com MinGW de 32 bits, execute `bash install-steering.sh`. Para compilar em outro computador, use `i686-w64-mingw32-g++ -std=c++17 -O2 -Wall -static -s -shared steering.cpp steering.def -o steering.dll` e instale com `bash install-steering.sh ./steering.dll` no Ally. O módulo usa o XInput 1.4 do Proton.
+
+Para voltar ao controle original, feche o jogo e execute `bash install-steering.sh --remove`. Para testar a curva, compile `steering.cpp` com `-DSTEERING_TEST` como executável de 32 bits e rode o teste no Windows ou Wine.
+
 ## Linha de corrida opcional
 
 A assistência usa setas espaçadas em 3D. Verde sugere acelerar, amarelo indica aliviar e vermelho recomenda frear. A velocidade de referência é uma estimativa que usa a geometria do percurso, a inclinação e o espaço para frear. A linha não altera a física, a IA nem os tempos.

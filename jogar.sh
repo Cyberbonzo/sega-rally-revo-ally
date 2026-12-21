@@ -18,5 +18,8 @@ cd "$root/game"
 if [[ -f "$root/logs/guide.sha256" && -s RevoDX.dll && -s d3d9.dll ]]; then
     export WINEDLLOVERRIDES="d3d9=n,b;${WINEDLLOVERRIDES:-}"
 fi
+if [[ -f "$root/logs/steering.sha256" && -s xinput1_3.dll ]]; then
+    export WINEDLLOVERRIDES="xinput1_3=n,b;${WINEDLLOVERRIDES:-}"
+fi
 exec python3 "$root/progress.py" "$runtime" --verb=waitforexitandrun -- \
     "$proton" waitforexitandrun "$PWD/SEGA Rally_SSE1.exe" >"$root/logs/jogo.log" 2>&1
