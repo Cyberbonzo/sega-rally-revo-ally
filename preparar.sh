@@ -2,11 +2,18 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
 steam="${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.local/share/Steam}"
-proton="$steam/steamapps/common/Proton 11.0/proton"
+proton="$steam/compatibilitytools.d/GE-Proton11-19/proton"
+if [[ ! -x "$proton" ]]; then
+    proton="$steam/steamapps/common/Proton 11.0/proton"
+fi
+runtime="$steam/steamapps/common/SteamLinuxRuntime_4/_v2-entry-point"
+for tool in "$runtime" "$proton"; do
+    [[ -x "$tool" ]] || { echo "Missing executable $tool" >&2; exit 1; }
+done
 test -s "$root/game/SEGA Rally_SSE1.exe"
 mkdir -p "$root/compatdata" "$root/logs"
 export STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam" STEAM_COMPAT_DATA_PATH="$root/compatdata"
-"$proton" run cmd.exe /c ver
+"$runtime" --verb=run -- "$proton" run cmd.exe /c ver
 prefix="$root/compatdata/pfx"
 saved="$prefix/drive_c/users/steamuser/Documents/SEGA Rally/Saved Games"
 shared="$prefix/drive_c/users/Public/Documents/SEGA Rally/Shared Data"
@@ -25,4 +32,4 @@ reg = ('Windows Registry Editor Version 5.00\r\n\r\n'
 (root / "logs/install.reg").write_bytes(reg.encode("utf-16"))
 PY
 reg="$root/logs/install.reg"
-"$proton" run regedit /S "Z:${reg//\//\\}"
+"$runtime" --verb=run -- "$proton" run regedit /S "Z:${reg//\//\\}"
